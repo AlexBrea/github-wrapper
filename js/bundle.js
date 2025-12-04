@@ -609,7 +609,7 @@ class StatsProcessor {
         const peakHour = hourlyActivity.indexOf(maxHourActivity);
         const hourRanges = lang === 'en' 
             ? { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', night: 'Night' }
-            : { morning: 'Manana', afternoon: 'Tarde', evening: 'Noche', night: 'Madrugada' };
+            : { morning: 'Mañana', afternoon: 'Tarde', evening: 'Noche', night: 'Madrugada' };
         if (peakHour >= 6 && peakHour < 12) return `${peakHour}:00 - ${hourRanges.morning}`;
         if (peakHour >= 12 && peakHour < 18) return `${peakHour}:00 - ${hourRanges.afternoon}`;
         if (peakHour >= 18 && peakHour < 22) return `${peakHour}:00 - ${hourRanges.evening}`;
