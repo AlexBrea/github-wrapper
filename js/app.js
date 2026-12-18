@@ -59,7 +59,7 @@ function githubWrapped() {
                 const { user, repos, events, contributions } = await api.getAllUserData(this.username);
 
                 // Process statistics
-                const stats = this.processStats(repos, events, contributions);
+                const stats = this.processStats(repos, events, contributions, user.created_at);
 
                 this.data = {
                     user,
@@ -87,8 +87,8 @@ function githubWrapped() {
          * @param {Object} contributionData - GraphQL contribution data
          * @returns {Object} Processed statistics
          */
-        processStats(repos, events, contributionData) {
-            const baseStats = StatsProcessor.processAll(repos, events, contributionData);
+        processStats(repos, events, contributionData, accountCreatedAt) {
+            const baseStats = StatsProcessor.processAll(repos, events, contributionData, accountCreatedAt);
 
             const devPersonality = PersonalityCalculator.calculatePersonality(
                 baseStats.topLanguages[0]?.name,
@@ -105,7 +105,10 @@ function githubWrapped() {
                 totalPRs: baseStats.totalPRs,
                 totalReviews: baseStats.totalReviews,
                 numLanguages: baseStats.topLanguages.length,
-                totalForks: baseStats.totalForks
+                totalForks: baseStats.totalForks,
+                accountAge: baseStats.accountAge,
+                consistency: baseStats.consistency,
+                weekendRatio: baseStats.weekendRatio
             });
 
             return {

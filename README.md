@@ -32,6 +32,10 @@
 - Peak coding hours analysis
 - Longest contribution streak
 - Code review statistics
+- Years on GitHub & account consistency score
+- Busiest single day of the year
+- Weekend vs weekday contribution split
+- Fun, Spotify-style "top % of developers" ranking
 
 </td>
 <td width="50%">

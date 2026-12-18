@@ -110,11 +110,16 @@ const TRANSLATIONS = {
         productiveHour: 'Hora productiva',
         reviews: 'Reviews',
         pullRequests: 'Pull Requests',
-        
+        accountAge: 'Años en GitHub',
+        consistency: 'Días activos',
+        busiestDay: 'Mejor día',
+
         // Slide 7 - Personality
         devPersonality: 'Tu personalidad dev',
         analyzingDNA: 'Analizando tu ADN de código',
         achievements: 'Logros desbloqueados',
+        rankTitle: 'Tu ranking',
+        rankSuffix: 'de los developers',
         
         // Slide 8 - Summary
         yearSummary: 'Tu resumen del año',
@@ -258,11 +263,16 @@ const TRANSLATIONS = {
         productiveHour: 'Productive hour',
         reviews: 'Reviews',
         pullRequests: 'Pull Requests',
-        
+        accountAge: 'Years on GitHub',
+        consistency: 'Active days',
+        busiestDay: 'Best day',
+
         // Slide 7 - Personality
         devPersonality: 'Your dev personality',
         analyzingDNA: 'Analyzing your code DNA',
         achievements: 'Achievements unlocked',
+        rankTitle: 'Your ranking',
+        rankSuffix: 'of developers',
         
         // Slide 8 - Summary
         yearSummary: 'Your year summary',
@@ -693,7 +703,64 @@ class StatsProcessor {
         return repos.reduce((sum, repo) => sum + repo.forks_count, 0);
     }
 
-    static processAll(repos, events, contributionData, lang = 'es') {
+    static calculateAccountAge(createdAt) {
+        if (!createdAt) return 0;
+        const created = new Date(createdAt);
+        const now = new Date();
+        let years = now.getFullYear() - created.getFullYear();
+        const hasNotHadAnniversaryYet =
+            now.getMonth() < created.getMonth() ||
+            (now.getMonth() === created.getMonth() && now.getDate() < created.getDate());
+        if (hasNotHadAnniversaryYet) years--;
+        return Math.max(0, years);
+    }
+
+    static calculateBusiestDay(contributionData) {
+        const weeks = contributionData?.contributionCalendar?.weeks;
+        if (!weeks) return null;
+        let best = null;
+        weeks.forEach(week => {
+            week.contributionDays.forEach(day => {
+                if (!best || day.contributionCount > best.count) {
+                    best = { date: day.date, count: day.contributionCount };
+                }
+            });
+        });
+        return best && best.count > 0 ? best : null;
+    }
+
+    static calculateConsistency(contributionData) {
+        const weeks = contributionData?.contributionCalendar?.weeks;
+        if (!weeks) return 0;
+        let totalDays = 0, activeDays = 0;
+        weeks.forEach(week => {
+            week.contributionDays.forEach(day => {
+                totalDays++;
+                if (day.contributionCount > 0) activeDays++;
+            });
+        });
+        return totalDays > 0 ? Math.round((activeDays / totalDays) * 100) : 0;
+    }
+
+    static calculateWeekendRatio(activityByDay) {
+        if (!activityByDay || activityByDay.length < 7) return 0;
+        const total = activityByDay.reduce((sum, day) => sum + day.count, 0);
+        if (total === 0) return 0;
+        const weekend = activityByDay[0].count + activityByDay[6].count;
+        return Math.round((weekend / total) * 100);
+    }
+
+    static calculateRankPercentile(totalContributions) {
+        if (totalContributions >= 3000) return 1;
+        if (totalContributions >= 2000) return 5;
+        if (totalContributions >= 1000) return 10;
+        if (totalContributions >= 500) return 25;
+        if (totalContributions >= 200) return 40;
+        if (totalContributions >= 50) return 60;
+        return 80;
+    }
+
+    static processAll(repos, events, contributionData, lang = 'es', accountCreatedAt = null) {
         const topLanguages = this.calculateTopLanguages(repos);
         const topRepos = this.getTopRepositories(repos);
         const { activityByDay, mostActiveDay } = this.calculateActivityByDay(events, contributionData, lang);
@@ -703,12 +770,18 @@ class StatsProcessor {
         const contributionLevels = this.calculateContributionLevels(contributionData);
         const totalStars = this.calculateTotalStars(repos);
         const totalForks = this.calculateTotalForks(repos);
+        const accountAge = this.calculateAccountAge(accountCreatedAt);
+        const busiestDay = this.calculateBusiestDay(contributionData);
+        const consistency = this.calculateConsistency(contributionData);
+        const weekendRatio = this.calculateWeekendRatio(activityByDay);
         const longestStreak = contributionData
             ? this.calculateStreakFromCalendar(contributionData.contributionCalendar)
             : this.calculateStreakFromEvents(events);
+        const rankPercentile = this.calculateRankPercentile(contributions.totalContributions);
         return {
             topLanguages, topRepos, activityByDay, mostActiveDay, mostActiveMonth,
-            mostActiveHour, ...contributions, totalStars, totalForks, contributionLevels, longestStreak
+            mostActiveHour, ...contributions, totalStars, totalForks, contributionLevels, longestStreak,
+            accountAge, busiestDay, consistency, weekendRatio, rankPercentile
         };
     }
 }
@@ -753,7 +826,11 @@ class PersonalityCalculator {
                 prMachine: { title: 'PR Machine', desc: 'Pull Requests' },
                 codeReviewer: { title: 'Mentor del Codigo', desc: 'reviews' },
                 polyglot: { title: 'Poliglota', desc: 'lenguajes' },
-                influencer: { title: 'Influencer', desc: 'forks' }
+                influencer: { title: 'Influencer', desc: 'forks' },
+                legend: { title: 'Leyenda', desc: 'anos en GitHub' },
+                veteran: { title: 'Veterano', desc: 'anos en GitHub' },
+                consistencyKing: { title: 'Rey de la Constancia', desc: 'de dias activos' },
+                weekendWarrior: { title: 'Guerrero de Fin de Semana', desc: 'de contribuciones en fin de semana' }
             }
         },
         en: {
@@ -784,7 +861,11 @@ class PersonalityCalculator {
                 prMachine: { title: 'PR Machine', desc: 'Pull Requests' },
                 codeReviewer: { title: 'Code Mentor', desc: 'reviews' },
                 polyglot: { title: 'Polyglot', desc: 'languages' },
-                influencer: { title: 'Influencer', desc: 'forks' }
+                influencer: { title: 'Influencer', desc: 'forks' },
+                legend: { title: 'Legend', desc: 'years on GitHub' },
+                veteran: { title: 'Veteran', desc: 'years on GitHub' },
+                consistencyKing: { title: 'Consistency King', desc: 'of active days' },
+                weekendWarrior: { title: 'Weekend Warrior', desc: 'of weekend contributions' }
             }
         }
     };
@@ -827,7 +908,10 @@ class PersonalityCalculator {
     static calculateAchievements(stats, lang = 'es') {
         const achievements = [];
         const texts = (this.TEXTS[lang] || this.TEXTS.es).achievements;
-        const { totalContributions, longestStreak, totalStars, totalPRs, totalReviews, numLanguages, totalForks } = stats;
+        const {
+            totalContributions, longestStreak, totalStars, totalPRs, totalReviews, numLanguages, totalForks,
+            accountAge = 0, consistency = 0, weekendRatio = 0
+        } = stats;
 
         if (totalContributions >= 1000) {
             achievements.push({ id: 'thousand-commits', title: texts.thousandCommits.title, description: texts.thousandCommits.desc, icon: 'fire', color: 'orange' });
@@ -861,6 +945,20 @@ class PersonalityCalculator {
 
         if (totalForks >= 50) {
             achievements.push({ id: 'influencer', title: texts.influencer.title, description: `${totalForks} ${texts.influencer.desc}`, icon: 'share', color: 'pink' });
+        }
+
+        if (accountAge >= 10) {
+            achievements.push({ id: 'legend', title: texts.legend.title, description: `${accountAge} ${texts.legend.desc}`, icon: 'star', color: 'yellow' });
+        } else if (accountAge >= 5) {
+            achievements.push({ id: 'veteran', title: texts.veteran.title, description: `${accountAge} ${texts.veteran.desc}`, icon: 'star', color: 'orange' });
+        }
+
+        if (consistency >= 50) {
+            achievements.push({ id: 'consistency-king', title: texts.consistencyKing.title, description: `${consistency}% ${texts.consistencyKing.desc}`, icon: 'check', color: 'green' });
+        }
+
+        if (weekendRatio >= 40) {
+            achievements.push({ id: 'weekend-warrior', title: texts.weekendWarrior.title, description: `${weekendRatio}% ${texts.weekendWarrior.desc}`, icon: 'lightning', color: 'pink' });
         }
 
         return achievements;
@@ -997,13 +1095,15 @@ class SocialShareService {
     static shareOnTwitter(stats) {
         const personality = stats?.devPersonality?.title || 'Developer';
         const language = stats?.topLanguages?.[0]?.name || 'N/A';
-        const text = `My #GitHubWrapped 2025:\n\nPersonality: ${personality}\n${stats?.totalContributions || 0} contributions\nLanguage: ${language}\n${stats?.longestStreak || 0} day streak\n\nDiscover your year in code:`;
+        const rankLine = stats?.rankPercentile ? `\nTop ${stats.rankPercentile}% of developers` : '';
+        const text = `My #GitHubWrapped 2025:\n\nPersonality: ${personality}\n${stats?.totalContributions || 0} contributions\nLanguage: ${language}\n${stats?.longestStreak || 0} day streak${rankLine}\n\nDiscover your year in code:`;
         const url = encodeURIComponent(window.location.href);
         window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${url}`, '_blank', 'width=550,height=420');
     }
 
     static shareOnLinkedIn(stats) {
-        const text = `My GitHub Wrapped 2025\n\n${stats?.totalContributions || 0} contributions\n${stats?.totalCommits || 0} commits\n${stats?.longestStreak || 0} day streak\nPersonality: ${stats?.devPersonality?.title || 'Developer'}\n\n#GitHubWrapped #Developer`;
+        const rankLine = stats?.rankPercentile ? `\nTop ${stats.rankPercentile}% of developers this year` : '';
+        const text = `My GitHub Wrapped 2025\n\n${stats?.totalContributions || 0} contributions\n${stats?.totalCommits || 0} commits\n${stats?.longestStreak || 0} day streak${rankLine}\nPersonality: ${stats?.devPersonality?.title || 'Developer'}\n\n#GitHubWrapped #Developer`;
         window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(window.location.href)}&summary=${encodeURIComponent(text)}`, '_blank');
     }
 }
@@ -1168,7 +1268,7 @@ function githubWrapped() {
                 }
                 const { startDate, endDate } = this.getDateRange();
                 const { user, repos, events, contributions } = await api.getAllUserData(this.username, startDate, endDate);
-                const stats = this.processStats(repos, events, contributions);
+                const stats = this.processStats(repos, events, contributions, user.created_at);
                 this.data = { user, repos, events, stats, hasToken: !!this.token, year: this.selectedYear };
                 
                 // Cache data (only for public queries without token)
@@ -1187,8 +1287,8 @@ function githubWrapped() {
             }
         },
 
-        processStats(repos, events, contributionData) {
-            const baseStats = StatsProcessor.processAll(repos, events, contributionData, this.lang);
+        processStats(repos, events, contributionData, accountCreatedAt) {
+            const baseStats = StatsProcessor.processAll(repos, events, contributionData, this.lang, accountCreatedAt);
             const devPersonality = PersonalityCalculator.calculatePersonality(
                 baseStats.topLanguages[0]?.name,
                 baseStats.mostActiveHour,
@@ -1204,7 +1304,10 @@ function githubWrapped() {
                 totalPRs: baseStats.totalPRs,
                 totalReviews: baseStats.totalReviews,
                 numLanguages: baseStats.topLanguages.length,
-                totalForks: baseStats.totalForks
+                totalForks: baseStats.totalForks,
+                accountAge: baseStats.accountAge,
+                consistency: baseStats.consistency,
+                weekendRatio: baseStats.weekendRatio
             }, this.lang);
             const funFacts = this.generateFunFacts(baseStats);
             return { ...baseStats, devPersonality, achievements, funFacts };
@@ -1244,11 +1347,25 @@ function githubWrapped() {
             // Time coding estimate (5 min per contribution)
             const hoursEstimate = Math.round((stats.totalContributions * 5) / 60);
             if (hoursEstimate > 10) {
-                facts.push(isEs 
+                facts.push(isEs
                     ? `~${hoursEstimate} horas codeando`
                     : `~${hoursEstimate} hours coding`);
             }
-            
+
+            // Weekend vs weekday ratio
+            if (stats.weekendRatio > 0) {
+                facts.push(isEs
+                    ? `${stats.weekendRatio}% de tus contribuciones fueron en fin de semana`
+                    : `${stats.weekendRatio}% of your contributions happened on weekends`);
+            }
+
+            // Busiest single day
+            if (stats.busiestDay) {
+                facts.push(isEs
+                    ? `Tu mejor dia: ${stats.busiestDay.count} contribuciones el ${stats.busiestDay.date}`
+                    : `Your best day: ${stats.busiestDay.count} contributions on ${stats.busiestDay.date}`);
+            }
+
             return facts.slice(0, 3);
         },
 
@@ -1365,9 +1482,12 @@ function githubWrapped() {
             const stats = this.data?.stats;
             const year = this.selectedYear;
             const username = this.data?.user?.login || this.username;
-            const text = this.lang === 'es' 
-                ? `Mi GitHub Wrapped ${year}: ${stats?.totalContributions || 0} contribuciones, lenguaje favorito: ${stats?.topLanguages?.[0]?.name || 'N/A'}. Descubre el tuyo en`
-                : `My GitHub Wrapped ${year}: ${stats?.totalContributions || 0} contributions, favorite language: ${stats?.topLanguages?.[0]?.name || 'N/A'}. Discover yours at`;
+            const rankLine = stats?.rankPercentile
+                ? (this.lang === 'es' ? ` (top ${stats.rankPercentile}% de devs)` : ` (top ${stats.rankPercentile}% of devs)`)
+                : '';
+            const text = this.lang === 'es'
+                ? `Mi GitHub Wrapped ${year}: ${stats?.totalContributions || 0} contribuciones${rankLine}, lenguaje favorito: ${stats?.topLanguages?.[0]?.name || 'N/A'}. Descubre el tuyo en`
+                : `My GitHub Wrapped ${year}: ${stats?.totalContributions || 0} contributions${rankLine}, favorite language: ${stats?.topLanguages?.[0]?.name || 'N/A'}. Discover yours at`;
             const url = 'https://alexbrea.github.io/github-wrapper/';
             window.open(`https://wa.me/?text=${encodeURIComponent(text + ' ' + url)}`, '_blank');
         },
