@@ -311,13 +311,101 @@ export class StatsProcessor {
     }
 
     /**
+     * Calculates how many years ago the account was created
+     * @param {string} createdAt - ISO date string of account creation
+     * @returns {number} Years on GitHub
+     */
+    static calculateAccountAge(createdAt) {
+        if (!createdAt) return 0;
+        const created = new Date(createdAt);
+        const now = new Date();
+        let years = now.getFullYear() - created.getFullYear();
+        const hasNotHadAnniversaryYet =
+            now.getMonth() < created.getMonth() ||
+            (now.getMonth() === created.getMonth() && now.getDate() < created.getDate());
+        if (hasNotHadAnniversaryYet) years--;
+        return Math.max(0, years);
+    }
+
+    /**
+     * Finds the single most active day in the contribution calendar
+     * @param {Object} contributionData - GraphQL contribution data
+     * @returns {Object|null} Busiest day with date and count, or null if unavailable
+     */
+    static calculateBusiestDay(contributionData) {
+        const weeks = contributionData?.contributionCalendar?.weeks;
+        if (!weeks) return null;
+
+        let best = null;
+        weeks.forEach(week => {
+            week.contributionDays.forEach(day => {
+                if (!best || day.contributionCount > best.count) {
+                    best = { date: day.date, count: day.contributionCount };
+                }
+            });
+        });
+
+        return best && best.count > 0 ? best : null;
+    }
+
+    /**
+     * Calculates the percentage of days in the period with at least one contribution
+     * @param {Object} contributionData - GraphQL contribution data
+     * @returns {number} Consistency percentage (0-100)
+     */
+    static calculateConsistency(contributionData) {
+        const weeks = contributionData?.contributionCalendar?.weeks;
+        if (!weeks) return 0;
+
+        let totalDays = 0;
+        let activeDays = 0;
+        weeks.forEach(week => {
+            week.contributionDays.forEach(day => {
+                totalDays++;
+                if (day.contributionCount > 0) activeDays++;
+            });
+        });
+
+        return totalDays > 0 ? Math.round((activeDays / totalDays) * 100) : 0;
+    }
+
+    /**
+     * Calculates what percentage of contributions happened on weekends
+     * @param {Array} activityByDay - Activity data per day of the week (Sunday-first)
+     * @returns {number} Weekend percentage (0-100)
+     */
+    static calculateWeekendRatio(activityByDay) {
+        if (!activityByDay || activityByDay.length < 7) return 0;
+        const total = activityByDay.reduce((sum, day) => sum + day.count, 0);
+        if (total === 0) return 0;
+        const weekend = activityByDay[0].count + activityByDay[6].count;
+        return Math.round((weekend / total) * 100);
+    }
+
+    /**
+     * Estimates a fun, non-scientific percentile rank among developers
+     * @param {number} totalContributions - Total contributions in the period
+     * @returns {number} Estimated top percentage (lower is better)
+     */
+    static calculateRankPercentile(totalContributions) {
+        if (totalContributions >= 3000) return 1;
+        if (totalContributions >= 2000) return 5;
+        if (totalContributions >= 1000) return 10;
+        if (totalContributions >= 500) return 25;
+        if (totalContributions >= 200) return 40;
+        if (totalContributions >= 50) return 60;
+        return 80;
+    }
+
+    /**
      * Processes all statistics from raw data
      * @param {Array} repos - Array of repositories
      * @param {Array} events - Array of events
      * @param {Object} contributionData - GraphQL contribution data
+     * @param {string} [accountCreatedAt] - ISO date string of account creation
      * @returns {Object} All processed statistics
      */
-    static processAll(repos, events, contributionData) {
+    static processAll(repos, events, contributionData, accountCreatedAt) {
         const topLanguages = this.calculateTopLanguages(repos);
         const topRepos = this.getTopRepositories(repos);
         const { activityByDay, mostActiveDay } = this.calculateActivityByDay(events, contributionData);
@@ -327,10 +415,16 @@ export class StatsProcessor {
         const contributionLevels = this.calculateContributionLevels(contributionData);
         const totalStars = this.calculateTotalStars(repos);
         const totalForks = this.calculateTotalForks(repos);
+        const accountAge = this.calculateAccountAge(accountCreatedAt);
+        const busiestDay = this.calculateBusiestDay(contributionData);
+        const consistency = this.calculateConsistency(contributionData);
+        const weekendRatio = this.calculateWeekendRatio(activityByDay);
 
         const longestStreak = contributionData
             ? this.calculateStreakFromCalendar(contributionData.contributionCalendar)
             : this.calculateStreakFromEvents(events);
+
+        const rankPercentile = this.calculateRankPercentile(contributions.totalContributions);
 
         return {
             topLanguages,
@@ -343,7 +437,12 @@ export class StatsProcessor {
             totalStars,
             totalForks,
             contributionLevels,
-            longestStreak
+            longestStreak,
+            accountAge,
+            busiestDay,
+            consistency,
+            weekendRatio,
+            rankPercentile
         };
     }
 }

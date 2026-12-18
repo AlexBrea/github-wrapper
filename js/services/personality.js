@@ -113,6 +113,9 @@ export class PersonalityCalculator {
      * @param {number} stats.totalReviews - Total code reviews
      * @param {number} stats.numLanguages - Number of languages used
      * @param {number} stats.totalForks - Total forks received
+     * @param {number} [stats.accountAge] - Years on GitHub
+     * @param {number} [stats.consistency] - Percentage of active days
+     * @param {number} [stats.weekendRatio] - Percentage of weekend contributions
      * @returns {Array} Array of unlocked achievements
      */
     static calculateAchievements(stats) {
@@ -124,7 +127,10 @@ export class PersonalityCalculator {
             totalPRs,
             totalReviews,
             numLanguages,
-            totalForks
+            totalForks,
+            accountAge = 0,
+            consistency = 0,
+            weekendRatio = 0
         } = stats;
 
         // Contribution achievements
@@ -224,6 +230,47 @@ export class PersonalityCalculator {
                 title: 'Influencer',
                 description: `${totalForks} forks`,
                 icon: 'share',
+                color: 'pink'
+            });
+        }
+
+        // Account age achievements
+        if (accountAge >= 10) {
+            achievements.push({
+                id: 'legend',
+                title: 'Legend',
+                description: `${accountAge} years on GitHub`,
+                icon: 'star',
+                color: 'yellow'
+            });
+        } else if (accountAge >= 5) {
+            achievements.push({
+                id: 'veteran',
+                title: 'Veteran',
+                description: `${accountAge} years on GitHub`,
+                icon: 'star',
+                color: 'orange'
+            });
+        }
+
+        // Consistency achievements
+        if (consistency >= 50) {
+            achievements.push({
+                id: 'consistency-king',
+                title: 'Consistency King',
+                description: `${consistency}% active days`,
+                icon: 'check',
+                color: 'green'
+            });
+        }
+
+        // Weekend achievements
+        if (weekendRatio >= 40) {
+            achievements.push({
+                id: 'weekend-warrior',
+                title: 'Weekend Warrior',
+                description: `${weekendRatio}% weekend contributions`,
+                icon: 'lightning',
                 color: 'pink'
             });
         }
